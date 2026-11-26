@@ -1,0 +1,12 @@
+const $=id=>document.getElementById(id);let currentTrip=null;
+fetch("/api/health").then(r=>r.json()).then(d=>$("health").textContent="● "+d.message).catch(()=>$("health").textContent="Backend not connected");
+$("form").addEventListener("submit",async e=>{e.preventDefault();$("error").textContent="";$("generate").disabled=true;$("generate").textContent="Generating…";
+const payload={destination:$("city").value.trim(),days:Number($("days").value),budget:Number($("budget").value),travelType:$("type").value,interests:[...document.querySelectorAll('input[type=checkbox]:checked')].map(x=>x.value)};
+try{const r=await fetch("/api/trips/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});const d=await r.json();if(!r.ok)throw Error(d.error);currentTrip=d;render(d);$("results").classList.remove("hide");$("results").scrollIntoView({behavior:"smooth"});}catch(err){$("error").textContent=err.message;}finally{$("generate").disabled=false;$("generate").textContent="Generate My Trip ✦";}});
+function money(n){return "₹"+Number(n).toLocaleString("en-IN")}
+function safe(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(d){$("title").textContent=d.days+"-Day Trip to "+d.destination;$("notice").textContent=d.notice;$("summary").innerHTML=[["DESTINATION",d.destination],["DURATION",d.days+" Days"],["BUDGET",money(d.budget)],["TRAVEL TYPE",d.travelType]].map(x=>`<div><small>${x[0]}</small><b>${safe(x[1])}</b></div>`).join("");
+$("daysout").innerHTML=d.itinerary.map(day=>`<article class="daycard"><h4>Day ${day.day} — ${safe(day.title)}</h4>${day.places.map(p=>`<div class="place"><b>${safe(p.name)} <span class="tag">${safe(p.category)}</span></b><p>${safe(p.description)} · ${safe(p.time)}</p></div>`).join("")}</article>`).join("");
+$("total").textContent=money(d.estimatedBudget.total);$("breakdown").innerHTML=Object.entries(d.estimatedBudget.breakdown).map(([k,v])=>`<div class="line"><span>${k[0].toUpperCase()+k.slice(1)}</span><b>${money(v)}</b></div>`).join("");$("saved").textContent="";}
+$("edit").onclick=()=>$("planner").scrollIntoView({behavior:"smooth"});
+$("save").onclick=()=>{if(!currentTrip)return;const saved=JSON.parse(localStorage.getItem("smarttourTrips")||"[]");saved.push(currentTrip);localStorage.setItem("smarttourTrips",JSON.stringify(saved));$("saved").textContent="Trip saved in this browser on this device.";};
